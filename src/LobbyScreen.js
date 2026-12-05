@@ -8,12 +8,16 @@ import {
   StyleSheet,
   ActivityIndicator,
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API_BASE_URL } from "./config";
 
 export default function LobbyScreen({ session, unreadMap = {}, onOpenRoom, onLogout }) {
   const [users, setUsers] = useState([]);
   const [customRoom, setCustomRoom] = useState("");
+  const [recentRooms, setRecentRooms] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  const recentKey = `wschat_recent_rooms_${session.user_id}`;
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -32,13 +36,36 @@ export default function LobbyScreen({ session, unreadMap = {}, onOpenRoom, onLog
 
   useEffect(() => {
     fetchUsers();
+    AsyncStorage.getItem(recentKey)
+      .then((raw) => {
+        if (raw) setRecentRooms(JSON.parse(raw));
+      })
+      .catch(() => {});
   }, []);
+
+  const saveRecentRoom = async (cleanRoom) => {
+    const updated = [cleanRoom, ...recentRooms.filter((r) => r !== cleanRoom)].slice(0, 10);
+    setRecentRooms(updated);
+    await AsyncStorage.setItem(recentKey, JSON.stringify(updated)).catch(() => {});
+  };
+
+  const removeRecentRoom = async (roomToRemove) => {
+    const updated = recentRooms.filter((r) => r !== roomToRemove);
+    setRecentRooms(updated);
+    await AsyncStorage.setItem(recentKey, JSON.stringify(updated)).catch(() => {});
+  };
 
   const joinCustomRoom = () => {
     const clean = customRoom.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
     if (!clean) return;
     setCustomRoom("");
+    saveRecentRoom(clean);
     onOpenRoom(clean, `#${clean}`);
+  };
+
+  const openSavedRoom = (room) => {
+    saveRecentRoom(room);
+    onOpenRoom(room, `#${room}`);
   };
 
   const openDm = (otherUser) => {
@@ -56,7 +83,7 @@ export default function LobbyScreen({ session, unreadMap = {}, onOpenRoom, onLog
       </View>
 
       <Text style={styles.sectionTitle}>Group Rooms</Text>
-      <View style={styles.joinRow}>
+      <View style={[styles.joinRow, recentRooms.length === 0 && { marginBottom: 24 }]}>
         <TextInput
           style={styles.roomInput}
           placeholder="Join or create room..."
@@ -69,6 +96,24 @@ export default function LobbyScreen({ session, unreadMap = {}, onOpenRoom, onLog
           <Text style={styles.joinBtnText}>Join</Text>
         </TouchableOpacity>
       </View>
+
+      {recentRooms.length > 0 && (
+        <View style={styles.chipRow}>
+          {recentRooms.map((room) => (
+            <View key={room} style={styles.roomChip}>
+              <TouchableOpacity onPress={() => openSavedRoom(room)}>
+                <Text style={styles.roomChipText}>#{room}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => removeRecentRoom(room)}
+                hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
+              >
+                <Text style={styles.removeChipText}> ×</Text>
+              </TouchableOpacity>
+            </View>
+          ))}
+        </View>
+      )}
 
       <View style={styles.dmHeader}>
         <Text style={styles.sectionTitle}>Direct Messages</Text>
@@ -138,7 +183,7 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     marginBottom: 10,
   },
-  joinRow: { flexDirection: "row", marginBottom: 24 },
+  joinRow: { flexDirection: "row", marginBottom: 12 },
   roomInput: {
     flex: 1,
     backgroundColor: "#1e293b",
@@ -155,6 +200,21 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   joinBtnText: { color: "#fff", fontWeight: "bold" },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", marginBottom: 20 },
+  roomChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#1e293b",
+    borderWidth: 1,
+    borderColor: "#334155",
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 20,
+    marginRight: 8,
+    marginBottom: 8,
+  },
+  roomChipText: { color: "#60a5fa", fontWeight: "600" },
+  removeChipText: { color: "#94a3b8", fontWeight: "bold", fontSize: 15, marginLeft: 4 },
   dmHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
