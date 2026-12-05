@@ -10,9 +10,7 @@ import {
 } from "react-native";
 import { API_BASE_URL } from "./config";
 
-const DEFAULT_ROOMS = ["lobby", "tech", "random"];
-
-export default function LobbyScreen({ session, onOpenRoom, onLogout }) {
+export default function LobbyScreen({ session, unreadMap = {}, onOpenRoom, onLogout }) {
   const [users, setUsers] = useState([]);
   const [customRoom, setCustomRoom] = useState("");
   const [loading, setLoading] = useState(true);
@@ -72,18 +70,6 @@ export default function LobbyScreen({ session, onOpenRoom, onLogout }) {
         </TouchableOpacity>
       </View>
 
-      <View style={styles.chipRow}>
-        {DEFAULT_ROOMS.map((room) => (
-          <TouchableOpacity
-            key={room}
-            style={styles.roomChip}
-            onPress={() => onOpenRoom(room, `#${room}`)}
-          >
-            <Text style={styles.roomChipText}>#{room}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
       <View style={styles.dmHeader}>
         <Text style={styles.sectionTitle}>Direct Messages</Text>
         <TouchableOpacity onPress={fetchUsers}>
@@ -97,20 +83,29 @@ export default function LobbyScreen({ session, onOpenRoom, onLogout }) {
         <FlatList
           data={users}
           keyExtractor={(item) => String(item.id)}
-          renderItem={({ item }) => (
-            <TouchableOpacity
-              style={styles.userCard}
-              onPress={() => openDm(item)}
-            >
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>
-                  {item.username[0].toUpperCase()}
-                </Text>
-              </View>
-              <Text style={styles.userName}>{item.username}</Text>
-              <Text style={styles.dmTag}>Message →</Text>
-            </TouchableOpacity>
-          )}
+          renderItem={({ item }) => {
+            const count = unreadMap[item.username] || 0;
+            return (
+              <TouchableOpacity
+                style={styles.userCard}
+                onPress={() => openDm(item)}
+              >
+                <View style={styles.avatar}>
+                  <Text style={styles.avatarText}>
+                    {item.username[0].toUpperCase()}
+                  </Text>
+                </View>
+                <Text style={styles.userName}>{item.username}</Text>
+                {count > 0 ? (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>{count}</Text>
+                  </View>
+                ) : (
+                  <Text style={styles.dmTag}>Message →</Text>
+                )}
+              </TouchableOpacity>
+            );
+          }}
           ListEmptyComponent={
             <Text style={styles.emptyText}>No other users yet.</Text>
           }
@@ -143,7 +138,7 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     marginBottom: 10,
   },
-  joinRow: { flexDirection: "row", marginBottom: 12 },
+  joinRow: { flexDirection: "row", marginBottom: 24 },
   roomInput: {
     flex: 1,
     backgroundColor: "#1e293b",
@@ -160,18 +155,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   joinBtnText: { color: "#fff", fontWeight: "bold" },
-  chipRow: { flexDirection: "row", flexWrap: "wrap", marginBottom: 24 },
-  roomChip: {
-    backgroundColor: "#1e293b",
-    borderWidth: 1,
-    borderColor: "#334155",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    marginRight: 8,
-    marginBottom: 8,
-  },
-  roomChipText: { color: "#60a5fa", fontWeight: "600" },
   dmHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -198,5 +181,15 @@ const styles = StyleSheet.create({
   avatarText: { color: "#fff", fontWeight: "bold", fontSize: 16 },
   userName: { flex: 1, color: "#f8fafc", fontSize: 16, fontWeight: "600" },
   dmTag: { color: "#94a3b8", fontSize: 13 },
+  badge: {
+    backgroundColor: "#ef4444",
+    minWidth: 24,
+    height: 24,
+    borderRadius: 12,
+    paddingHorizontal: 7,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  badgeText: { color: "#fff", fontWeight: "bold", fontSize: 12 },
   emptyText: { color: "#64748b", textAlign: "center", marginTop: 20 },
 });

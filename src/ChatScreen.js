@@ -9,7 +9,9 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  SafeAreaView,
 } from "react-native";
+
 import { API_BASE_URL, WS_BASE_URL } from "./config";
 
 export default function ChatScreen({ session, roomName, title, onBack }) {
@@ -322,11 +324,14 @@ const styles = StyleSheet.create({
   },
   inputRow: {
     flexDirection: "row",
-    padding: 10,
+    paddingHorizontal: 10,
+    paddingTop: 10,
+    paddingBottom: Platform.OS === "android" ? 48 : 24,
     backgroundColor: "#1e293b",
     borderTopWidth: 1,
     borderTopColor: "#334155",
   },
+
   input: {
     flex: 1,
     backgroundColor: "#0f172a",
