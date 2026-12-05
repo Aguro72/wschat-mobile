@@ -1,0 +1,202 @@
+import React, { useEffect, useState } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  FlatList,
+  StyleSheet,
+  ActivityIndicator,
+} from "react-native";
+import { API_BASE_URL } from "./config";
+
+const DEFAULT_ROOMS = ["lobby", "tech", "random"];
+
+export default function LobbyScreen({ session, onOpenRoom, onLogout }) {
+  const [users, setUsers] = useState([]);
+  const [customRoom, setCustomRoom] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  const fetchUsers = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/users/`);
+      const data = await res.json();
+      if (data.users) {
+        setUsers(data.users.filter((u) => u.id !== session.user_id));
+      }
+    } catch (err) {
+      console.log("Failed to load users:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchUsers();
+  }, []);
+
+  const joinCustomRoom = () => {
+    const clean = customRoom.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+    if (!clean) return;
+    setCustomRoom("");
+    onOpenRoom(clean, `#${clean}`);
+  };
+
+  const openDm = (otherUser) => {
+    const [id1, id2] = [session.user_id, otherUser.id].sort((a, b) => a - b);
+    onOpenRoom(`dm_${id1}_${id2}`, `@${otherUser.username}`);
+  };
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>Hi, {session.username}</Text>
+        <TouchableOpacity onPress={onLogout} style={styles.logoutBtn}>
+          <Text style={styles.logoutText}>Logout</Text>
+        </TouchableOpacity>
+      </View>
+
+      <Text style={styles.sectionTitle}>Group Rooms</Text>
+      <View style={styles.joinRow}>
+        <TextInput
+          style={styles.roomInput}
+          placeholder="Join or create room..."
+          placeholderTextColor="#888"
+          autoCapitalize="none"
+          value={customRoom}
+          onChangeText={setCustomRoom}
+        />
+        <TouchableOpacity style={styles.joinBtn} onPress={joinCustomRoom}>
+          <Text style={styles.joinBtnText}>Join</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.chipRow}>
+        {DEFAULT_ROOMS.map((room) => (
+          <TouchableOpacity
+            key={room}
+            style={styles.roomChip}
+            onPress={() => onOpenRoom(room, `#${room}`)}
+          >
+            <Text style={styles.roomChipText}>#{room}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <View style={styles.dmHeader}>
+        <Text style={styles.sectionTitle}>Direct Messages</Text>
+        <TouchableOpacity onPress={fetchUsers}>
+          <Text style={styles.refreshText}>Refresh</Text>
+        </TouchableOpacity>
+      </View>
+
+      {loading ? (
+        <ActivityIndicator color="#3b82f6" style={{ marginTop: 20 }} />
+      ) : (
+        <FlatList
+          data={users}
+          keyExtractor={(item) => String(item.id)}
+          renderItem={({ item }) => (
+            <TouchableOpacity
+              style={styles.userCard}
+              onPress={() => openDm(item)}
+            >
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>
+                  {item.username[0].toUpperCase()}
+                </Text>
+              </View>
+              <Text style={styles.userName}>{item.username}</Text>
+              <Text style={styles.dmTag}>Message →</Text>
+            </TouchableOpacity>
+          )}
+          ListEmptyComponent={
+            <Text style={styles.emptyText}>No other users yet.</Text>
+          }
+        />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: "#0f172a", padding: 16, paddingTop: 48 },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 20,
+  },
+  headerTitle: { fontSize: 22, fontWeight: "bold", color: "#f8fafc" },
+  logoutBtn: {
+    backgroundColor: "#334155",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  logoutText: { color: "#f87171", fontWeight: "600" },
+  sectionTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#94a3b8",
+    textTransform: "uppercase",
+    marginBottom: 10,
+  },
+  joinRow: { flexDirection: "row", marginBottom: 12 },
+  roomInput: {
+    flex: 1,
+    backgroundColor: "#1e293b",
+    color: "#f8fafc",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginRight: 8,
+  },
+  joinBtn: {
+    backgroundColor: "#3b82f6",
+    justifyContent: "center",
+    paddingHorizontal: 18,
+    borderRadius: 8,
+  },
+  joinBtnText: { color: "#fff", fontWeight: "bold" },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", marginBottom: 24 },
+  roomChip: {
+    backgroundColor: "#1e293b",
+    borderWidth: 1,
+    borderColor: "#334155",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    marginRight: 8,
+    marginBottom: 8,
+  },
+  roomChipText: { color: "#60a5fa", fontWeight: "600" },
+  dmHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  refreshText: { color: "#60a5fa", fontSize: 13 },
+  userCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#1e293b",
+    padding: 14,
+    borderRadius: 10,
+    marginBottom: 8,
+  },
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "#3b82f6",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 12,
+  },
+  avatarText: { color: "#fff", fontWeight: "bold", fontSize: 16 },
+  userName: { flex: 1, color: "#f8fafc", fontSize: 16, fontWeight: "600" },
+  dmTag: { color: "#94a3b8", fontSize: 13 },
+  emptyText: { color: "#64748b", textAlign: "center", marginTop: 20 },
+});

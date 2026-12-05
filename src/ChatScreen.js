@@ -1,0 +1,348 @@
+import React, { useEffect, useRef, useState } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  FlatList,
+  StyleSheet,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+} from "react-native";
+import { API_BASE_URL, WS_BASE_URL } from "./config";
+
+export default function ChatScreen({ session, roomName, title, onBack }) {
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState("");
+  const [status, setStatus] = useState("Connecting...");
+  const [onlineUsers, setOnlineUsers] = useState([]);
+  const [typingUser, setTypingUser] = useState("");
+
+  const wsRef = useRef(null);
+  const flatListRef = useRef(null);
+  const typingTimeoutRef = useRef(null);
+  const isTypingRef = useRef(false);
+
+  // Extract recipient username when title is "@username" in a DM
+  const dmRecipient =
+    roomName.startsWith("dm_") && title.startsWith("@")
+      ? title.slice(1)
+      : null;
+
+  useEffect(() => {
+    let active = true;
+
+    async function connectSocket() {
+      try {
+        setStatus("Authenticating...");
+        const res = await fetch(`${API_BASE_URL}/api/ws-token/`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            auth_token: session.auth_token,
+            room_name: roomName,
+          }),
+        });
+        const data = await res.json();
+
+        if (!res.ok || !data.ws_token) {
+          if (active) setStatus(data.error || "Token error");
+          return;
+        }
+        if (!active) return;
+
+        const wsUrl = `${WS_BASE_URL}/ws/chat/${roomName}/?token=${encodeURIComponent(
+          data.ws_token
+        )}`;
+        const ws = new WebSocket(wsUrl);
+        wsRef.current = ws;
+
+        ws.onopen = () => {
+          if (active) setStatus("Connected");
+        };
+
+        ws.onmessage = (event) => {
+          if (!active) return;
+          try {
+            const payload = JSON.parse(event.data);
+
+            if (payload.type === "history" && Array.isArray(payload.messages)) {
+              setMessages(
+                payload.messages.map((m, idx) => ({
+                  id: `hist-${idx}-${m.timestamp || idx}`,
+                  type: "chat",
+                  username: m.username,
+                  message: m.message,
+                  timestamp: m.timestamp,
+                }))
+              );
+            } else if (payload.type === "chat_message" || (payload.message && payload.username)) {
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: `msg-${Date.now()}-${Math.random()}`,
+                  type: "chat",
+                  username: payload.username,
+                  message: payload.message,
+                  timestamp: payload.timestamp,
+                },
+              ]);
+            } else if (payload.type === "system_message") {
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: `sys-${Date.now()}-${Math.random()}`,
+                  type: "system",
+                  message: payload.message,
+                },
+              ]);
+            } else if (payload.type === "user_list" && Array.isArray(payload.users)) {
+              setOnlineUsers(payload.users);
+            } else if (payload.type === "user_typing" || payload.is_typing !== undefined) {
+              if (payload.username && payload.username !== session.username) {
+                setTypingUser(payload.is_typing ? payload.username : "");
+              }
+            }
+          } catch (err) {
+            console.log("WS parse error:", err);
+          }
+        };
+
+        ws.onerror = () => {
+          if (active) setStatus("Connection error");
+        };
+
+        ws.onclose = (e) => {
+          if (active) setStatus(`Disconnected (${e.code})`);
+        };
+      } catch (err) {
+        if (active) setStatus("Network error");
+      }
+    }
+
+    connectSocket();
+
+    return () => {
+      active = false;
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      if (wsRef.current) {
+        wsRef.current.close();
+        wsRef.current = null;
+      }
+    };
+  }, [roomName]);
+
+  const sendTyping = (isTyping) => {
+    if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
+    if (isTypingRef.current === isTyping) return;
+    isTypingRef.current = isTyping;
+    wsRef.current.send(
+      JSON.stringify({ type: "typing", is_typing: isTyping })
+    );
+  };
+
+  const handleTextChange = (text) => {
+    setInput(text);
+    sendTyping(true);
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    typingTimeoutRef.current = setTimeout(() => {
+      sendTyping(false);
+    }, 1500);
+  };
+
+  const handleSend = () => {
+    const trimmed = input.trim();
+    if (!trimmed || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
+      return;
+    }
+
+    const payload = {
+      type: "chat",
+      message: trimmed,
+    };
+    if (dmRecipient) {
+      payload.recipient = dmRecipient;
+    }
+
+    wsRef.current.send(JSON.stringify(payload));
+    setInput("");
+    sendTyping(false);
+  };
+
+  const formatTime = (iso) => {
+    if (!iso) return "";
+    try {
+      const d = new Date(iso);
+      return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    } catch {
+      return "";
+    }
+  };
+
+  const renderItem = ({ item }) => {
+    if (item.type === "system") {
+      return <Text style={styles.systemText}>{item.message}</Text>;
+    }
+
+    const isMe = item.username === session.username;
+    return (
+      <View
+        style={[
+          styles.bubbleWrapper,
+          isMe ? styles.bubbleRight : styles.bubbleLeft,
+        ]}
+      >
+        {!isMe && <Text style={styles.senderName}>{item.username}</Text>}
+        <View style={[styles.bubble, isMe ? styles.myBubble : styles.otherBubble]}>
+          <Text style={styles.messageText}>{item.message}</Text>
+          {item.timestamp ? (
+            <Text style={styles.timeText}>{formatTime(item.timestamp)}</Text>
+          ) : null}
+        </View>
+      </View>
+    );
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
+    >
+      {/* Top Bar */}
+      <View style={styles.topBar}>
+        <TouchableOpacity onPress={onBack} style={styles.backBtn}>
+          <Text style={styles.backText}>← Back</Text>
+        </TouchableOpacity>
+        <View style={styles.titleBlock}>
+          <Text style={styles.roomTitle}>{title}</Text>
+          <Text style={styles.statusText}>
+            {status}
+            {onlineUsers.length > 0 ? ` • ${onlineUsers.length} online` : ""}
+          </Text>
+        </View>
+      </View>
+
+      {/* Message Feed */}
+      {status === "Connecting..." || status === "Authenticating..." ? (
+        <View style={styles.centerBox}>
+          <ActivityIndicator size="large" color="#3b82f6" />
+          <Text style={styles.statusText}>{status}</Text>
+        </View>
+      ) : (
+        <FlatList
+          ref={flatListRef}
+          data={messages}
+          keyExtractor={(item) => item.id}
+          renderItem={renderItem}
+          contentContainerStyle={styles.listContent}
+          onContentSizeChange={() =>
+            flatListRef.current?.scrollToEnd({ animated: true })
+          }
+        />
+      )}
+
+      {/* Typing Indicator */}
+      {typingUser ? (
+        <Text style={styles.typingIndicator}>{typingUser} is typing...</Text>
+      ) : null}
+
+      {/* Input Row */}
+      <View style={styles.inputRow}>
+        <TextInput
+          style={styles.input}
+          placeholder="Type a message..."
+          placeholderTextColor="#888"
+          value={input}
+          onChangeText={handleTextChange}
+          onSubmitEditing={handleSend}
+          returnKeyType="send"
+        />
+        <TouchableOpacity style={styles.sendBtn} onPress={handleSend}>
+          <Text style={styles.sendText}>Send</Text>
+        </TouchableOpacity>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: "#0f172a" },
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#1e293b",
+    paddingTop: 46,
+    paddingBottom: 12,
+    paddingHorizontal: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: "#334155",
+  },
+  backBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    backgroundColor: "#334155",
+    borderRadius: 6,
+    marginRight: 12,
+  },
+  backText: { color: "#f8fafc", fontWeight: "600" },
+  titleBlock: { flex: 1 },
+  roomTitle: { color: "#f8fafc", fontSize: 18, fontWeight: "bold" },
+  statusText: { color: "#94a3b8", fontSize: 12, marginTop: 2 },
+  centerBox: { flex: 1, justifyContent: "center", alignItems: "center" },
+  listContent: { padding: 14, paddingBottom: 20 },
+  systemText: {
+    color: "#64748b",
+    fontSize: 12,
+    textAlign: "center",
+    marginVertical: 6,
+    fontStyle: "italic",
+  },
+  bubbleWrapper: { marginBottom: 10, maxWidth: "80%" },
+  bubbleLeft: { alignSelf: "flex-start" },
+  bubbleRight: { alignSelf: "flex-end" },
+  senderName: { color: "#94a3b8", fontSize: 12, marginBottom: 2, marginLeft: 4 },
+  bubble: { padding: 10, borderRadius: 12 },
+  myBubble: { backgroundColor: "#2563eb", borderBottomRightRadius: 2 },
+  otherBubble: { backgroundColor: "#1e293b", borderBottomLeftRadius: 2 },
+  messageText: { color: "#f8fafc", fontSize: 15 },
+  timeText: {
+    color: "#cbd5e1",
+    fontSize: 10,
+    alignSelf: "flex-end",
+    marginTop: 4,
+  },
+  typingIndicator: {
+    color: "#60a5fa",
+    fontSize: 12,
+    paddingHorizontal: 16,
+    paddingBottom: 4,
+    fontStyle: "italic",
+  },
+  inputRow: {
+    flexDirection: "row",
+    padding: 10,
+    backgroundColor: "#1e293b",
+    borderTopWidth: 1,
+    borderTopColor: "#334155",
+  },
+  input: {
+    flex: 1,
+    backgroundColor: "#0f172a",
+    color: "#f8fafc",
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    marginRight: 8,
+    fontSize: 15,
+  },
+  sendBtn: {
+    backgroundColor: "#3b82f6",
+    borderRadius: 20,
+    paddingHorizontal: 18,
+    justifyContent: "center",
+  },
+  sendText: { color: "#fff", fontWeight: "bold" },
+});
+
