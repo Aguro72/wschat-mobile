@@ -16,7 +16,7 @@ Connects directly to the live **[WSChat Django Channels Backend](https://wschat-
 
 ---
 
-## Instant Demo Login (No Sign-Up Required)
+## Instant Demo Login (No Sign-Up Required)**[Watch Demo Video](https://youtu.be)**
 
 Use either pre-populated test account to explore real-time messaging across the Android APK and web app:
 
