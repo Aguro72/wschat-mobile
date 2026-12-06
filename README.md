@@ -21,7 +21,7 @@ Connects directly to the live **[WSChat Django Channels Backend](https://wschat-
 
 | Login & Sign Up | Lobby, DMs & Unread Badges | Live WebSocket Chat |
 | :---: | :---: | :---: |
-| ![Auth Screen](docs/screenshots/mobile-auth.png) | ![Lobby Screen](docs/screenshots/mobile-lobby.png) | ![Chat Screen](docs/screenshots/mobile-chat.png) |
+| ![Auth Screen](docs/screenshots/mobile-auth.jpg) | ![Lobby Screen](docs/screenshots/mobile-lobby.jpg) | ![Chat Screen](docs/screenshots/mobile-chat.jpg) |
 
 ---
 
