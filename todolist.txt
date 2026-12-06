@@ -1,0 +1,8 @@
+Future Upgrade List
+
+
+Backlog (wschat-mobile)
+
+• Instant Cached Lobby + Cold-Start Banner: Cache the DM user list in AsyncStorage so the UI loads immediately, paired with a subtle "Waking up server (~30s)..." banner while Render spins up.
+
+• Pre-Warm Ping on Launch/Resume: Trigger a background ping on app launch and AppState foreground return so Render starts waking up immediately.

@@ -15,6 +15,7 @@ export default function AuthScreen({ onAuthSuccess }) {
   const [isSignup, setIsSignup] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -25,34 +26,38 @@ export default function AuthScreen({ onAuthSuccess }) {
       return;
     }
 
+    if (isSignup && password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
     setLoading(true);
-        try {
-        const endpoint = isSignup ? "/api/signup/" : "/api/login/";
-        const res = await fetch(`${API_BASE_URL}${endpoint}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ username: username.trim(), password }),
-        });
-        const rawText = await res.text();
-        let data = {};
-        try {
-            data = JSON.parse(rawText);
-        } catch {
-            setError(`HTTP ${res.status}: ${rawText.slice(0, 120)}`);
-            return;
-        }
+    try {
+      const endpoint = isSignup ? "/api/signup/" : "/api/login/";
+      const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: username.trim(), password }),
+      });
+      const rawText = await res.text();
+      let data = {};
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        setError(`HTTP ${res.status}: ${rawText.slice(0, 120)}`);
+        return;
+      }
 
-        if (!res.ok) {
-            setError(data.error || `Request failed (${res.status})`);
-        } else {
-            onAuthSuccess(data);
-        }
-        } catch (err) {
-        setError(`Fetch failed: ${err.message}`);
-        } finally {
-        setLoading(false);
-        }
-
+      if (!res.ok) {
+        setError(data.error || `Request failed (${res.status})`);
+      } else {
+        onAuthSuccess(data);
+      }
+    } catch (err) {
+      setError(`Fetch failed: ${err.message}`);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -87,6 +92,17 @@ export default function AuthScreen({ onAuthSuccess }) {
           onChangeText={setPassword}
         />
 
+        {isSignup && (
+          <TextInput
+            style={styles.input}
+            placeholder="Confirm Password"
+            placeholderTextColor="#888"
+            secureTextEntry
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+          />
+        )}
+
         <TouchableOpacity
           style={styles.button}
           onPress={handleSubmit}
@@ -105,6 +121,7 @@ export default function AuthScreen({ onAuthSuccess }) {
           style={styles.switchBtn}
           onPress={() => {
             setIsSignup(!isSignup);
+            setConfirmPassword("");
             setError("");
           }}
         >
