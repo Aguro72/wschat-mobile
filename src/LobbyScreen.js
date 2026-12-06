@@ -76,17 +76,17 @@ export default function LobbyScreen({ session, unreadMap = {}, onOpenRoom, onLog
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Hi, {session.username}</Text>
+        <Text style={styles.headerTitle}>wschat</Text>
         <TouchableOpacity onPress={onLogout} style={styles.logoutBtn}>
           <Text style={styles.logoutText}>Logout</Text>
         </TouchableOpacity>
       </View>
 
-      <Text style={styles.sectionTitle}>Group Rooms</Text>
+      <Text style={styles.sectionTitle}>username: {session.username}</Text>
       <View style={[styles.joinRow, recentRooms.length === 0 && { marginBottom: 24 }]}>
         <TextInput
           style={styles.roomInput}
-          placeholder="Join or create room..."
+          placeholder="Join or create chatroom..."
           placeholderTextColor="#888"
           autoCapitalize="none"
           value={customRoom}
