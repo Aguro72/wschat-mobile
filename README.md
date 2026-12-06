@@ -4,32 +4,36 @@ A cross-platform mobile messaging client built with **React Native** and **Expo 
 
 Connects directly to the live **[WSChat Django Channels Backend](https://wschat-ik5p.onrender.com)** over secure WebSockets (`wss://`).
 
+---
+
+## Download & Try It on Android
+
+- **Direct Android APK Download (GitHub Release):** [Download wschat-mobile-v1.0.0.apk](https://github.com/Aguro72/wschat-mobile/releases/latest/download/wschat-mobile-v1.0.0.apk)
+- **All Mobile Releases:** [View on GitHub Releases](https://github.com/Aguro72/wschat-mobile/releases)
+- **Live Web Companion:** [https://wschat-ik5p.onrender.com](https://wschat-ik5p.onrender.com)
+
+> *Install Note: Android may prompt "Install unknown apps" since this APK is distributed directly outside the Play Store—tap Allow to install.*
+
+---
+
 ## Instant Demo Login (No Sign-Up Required)
 
-Use either pre-populated test account to explore real-time messaging across the web app and Android APK:
+Use either pre-populated test account to explore real-time messaging across the Android APK and web app:
 
 | Role | Username | Password |
 | :--- | :--- | :--- |
 | **Reviewer Account 1** | `demo` | `demo1234` |
 | **Reviewer Account 2** *(for testing live 1-to-1 DMs)* | `demo2` | `dem12345` |
----
 
-## Download & Try It on Android
-
-- **Android APK Download:** [Install WSChat Mobile APK (EAS Build)](https://expo.dev/accounts/cicadian/projects/wschat-mobile/builds/85bc8321-3c92-4da5-858f-dc7225ad1a98)
-- **Live Web Companion:** [https://wschat-ik5p.onrender.com](https://wschat-ik5p.onrender.com)
-
-> *Note: Because the demo backend runs on Render's free tier, the initial login/user fetch may take ~30–50 seconds if the server has been idle for more than 15 minutes.*
+> *Note: Hosted on Render's free tier—if the server has been idle for 15+ minutes, the initial login may take ~30–50 seconds while the container wakes up.*
 
 ---
 
 ## Screenshots
 
-> *Tip: Create a `docs/screenshots/` folder in your repo and add phone screenshots for each screen below.*
-
 | Login & Sign Up | Lobby, DMs & Unread Badges | Live WebSocket Chat |
 | :---: | :---: | :---: |
-| ![Auth Screen](docs/screenshots/mobile-auth.jpg) | ![Lobby Screen](docs/screenshots/mobile-lobby.jpg) | ![Chat Screen](docs/screenshots/mobile-chat.jpg) |
+| ![Auth Screen](docs/screenshots/mobile-auth.png) | ![Lobby Screen](docs/screenshots/mobile-lobby.png) | ![Chat Screen](docs/screenshots/mobile-chat.png) |
 
 ---
 
@@ -61,13 +65,17 @@ Use either pre-populated test account to explore real-time messaging across the 
 
 ```text
 wschat-mobile/
-├── App.js              # Root navigation, session persistence, and room/lobby state
-├── AuthScreen.js       # Login & Sign Up screen with password confirmation
-├── ChatScreen.js       # Live WebSocket room/DM messaging UI & typing indicators
-├── config.js           # Backend API & WebSocket host configuration
-├── app.json            # Expo app config, package identifier & OTA runtime version
-├── eas.json            # EAS Build & Update channel profiles
-└── package.json        # Project dependencies
+├── App.js                  # Root navigation, session persistence, and room/lobby state
+├── index.js                # Expo app entry point
+├── app.json                # Expo app config, package identifier & OTA runtime version
+├── eas.json                # EAS Build & Update channel profiles
+├── package.json            # Project dependencies
+├── docs/
+│   └── screenshots/        # Mobile UI screenshots
+└── src/
+    ├── AuthScreen.js       # Login & Sign Up screen with password confirmation
+    ├── ChatScreen.js       # Live WebSocket room/DM messaging UI & typing indicators
+    └── config.js           # Backend API & WebSocket host configuration
 ```
 
 ---
@@ -85,7 +93,7 @@ wschat-mobile/
    npm install
    ```
 
-3. **Verify backend endpoint in `config.js`:**
+3. **Verify backend endpoint in `src/config.js`:**
    ```javascript
    export const API_BASE_URL = "https://wschat-ik5p.onrender.com";
    export const WS_BASE_URL = "wss://wschat-ik5p.onrender.com";
@@ -115,7 +123,7 @@ wschat-mobile/
 
 ## Related Projects
 
-- **[WSChat Backend (`wschat`)](https://github.com):** Django Channels + Daphne ASGI backend and Bootstrap 5 web client.
+- **[WSChat Backend (`wschat`)](https://github.com/Aguro72/wschat):** Django Channels + Daphne ASGI backend and Bootstrap 5 web client.
 
 ---
 
