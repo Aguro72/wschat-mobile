@@ -4,6 +4,14 @@ A cross-platform mobile messaging client built with **React Native** and **Expo 
 
 Connects directly to the live **[WSChat Django Channels Backend](https://wschat-ik5p.onrender.com)** over secure WebSockets (`wss://`).
 
+## Instant Demo Login (No Sign-Up Required)
+
+Use either pre-populated test account to explore real-time messaging across the web app and Android APK:
+
+| Role | Username | Password |
+| :--- | :--- | :--- |
+| **Reviewer Account 1** | `demo` | `demo1234` |
+| **Reviewer Account 2** *(for testing live 1-to-1 DMs)* | `demo2` | `dem12345` |
 ---
 
 ## Download & Try It on Android
