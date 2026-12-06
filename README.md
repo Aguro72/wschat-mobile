@@ -8,7 +8,7 @@ Connects directly to the live **[WSChat Django Channels Backend](https://wschat-
 
 ## Download & Try It on Android
 
-- **Android APK Download:** [Install WSChat Mobile APK (EAS Build)](https://expo.dev)
+- **Android APK Download:** [Install WSChat Mobile APK (EAS Build)](https://expo.dev/accounts/cicadian/projects/wschat-mobile/builds/85bc8321-3c92-4da5-858f-dc7225ad1a98)
 - **Live Web Companion:** [https://wschat-ik5p.onrender.com](https://wschat-ik5p.onrender.com)
 
 > *Note: Because the demo backend runs on Render's free tier, the initial login/user fetch may take ~30–50 seconds if the server has been idle for more than 15 minutes.*
