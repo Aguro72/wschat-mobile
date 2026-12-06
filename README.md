@@ -33,7 +33,7 @@ Use either pre-populated test account to explore real-time messaging across the 
 
 | Login & Sign Up | Lobby, DMs & Unread Badges | Live WebSocket Chat |
 | :---: | :---: | :---: |
-| ![Auth Screen](docs/screenshots/mobile-auth.png) | ![Lobby Screen](docs/screenshots/mobile-lobby.png) | ![Chat Screen](docs/screenshots/mobile-chat.png) |
+| ![Auth Screen](docs/screenshots/mobile-auth.jpg) | ![Lobby Screen](docs/screenshots/mobile-lobby.jpg) | ![Chat Screen](docs/screenshots/mobile-chat.jpg) |
 
 ---
 
