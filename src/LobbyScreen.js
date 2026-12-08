@@ -18,30 +18,42 @@ export default function LobbyScreen({ session, unreadMap = {}, onOpenRoom, onLog
   const [loading, setLoading] = useState(true);
 
   const recentKey = `wschat_recent_rooms_${session.user_id}`;
+  const usersKey = `wschat_users_${session.user_id}`;
 
   const fetchUsers = async () => {
-    setLoading(true);
     try {
       const res = await fetch(`${API_BASE_URL}/api/users/`);
       const data = await res.json();
       if (data.users) {
-        setUsers(data.users.filter((u) => u.id !== session.user_id));
+        const filtered = data.users.filter((u) => u.id !== session.user_id);
+        setUsers(filtered);
+        AsyncStorage.setItem(usersKey, JSON.stringify(filtered)).catch(() => {});
       }
     } catch (err) {
-      console.log("Failed to load users:", err);
+      console.log("Failed to load users (using cache):", err);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchUsers();
+    AsyncStorage.getItem(usersKey)
+      .then((raw) => {
+        if (raw) {
+          setUsers(JSON.parse(raw));
+          setLoading(false);
+        }
+      })
+      .catch(() => {})
+      .finally(() => fetchUsers());
+
     AsyncStorage.getItem(recentKey)
       .then((raw) => {
         if (raw) setRecentRooms(JSON.parse(raw));
       })
       .catch(() => {});
   }, []);
+
 
   const saveRecentRoom = async (cleanRoom) => {
     const updated = [cleanRoom, ...recentRooms.filter((r) => r !== cleanRoom)].slice(0, 10);
@@ -76,13 +88,13 @@ export default function LobbyScreen({ session, unreadMap = {}, onOpenRoom, onLog
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>wschat</Text>
+        <Text style={styles.headerTitle}>WSchat</Text>
         <TouchableOpacity onPress={onLogout} style={styles.logoutBtn}>
           <Text style={styles.logoutText}>Logout</Text>
         </TouchableOpacity>
       </View>
 
-      <Text style={styles.sectionTitle}>username: {session.username}</Text>
+      <Text style={styles.sectionTitle}>{session.username}</Text>
       <View style={[styles.joinRow, recentRooms.length === 0 && { marginBottom: 24 }]}>
         <TextInput
           style={styles.roomInput}
