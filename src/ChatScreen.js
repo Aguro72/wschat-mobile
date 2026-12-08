@@ -11,6 +11,11 @@ import {
   Platform,
   SafeAreaView,
 } from "react-native";
+import {
+  loadCachedMessages,
+  saveCachedMessages,
+  mergeMessages,
+} from "../utils/messageCache";
 
 import { API_BASE_URL, WS_BASE_URL } from "./config";
 
@@ -20,6 +25,8 @@ export default function ChatScreen({ session, roomName, title, onBack }) {
   const [status, setStatus] = useState("Connecting...");
   const [onlineUsers, setOnlineUsers] = useState([]);
   const [typingUser, setTypingUser] = useState("");
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [isSyncing, setIsSyncing] = useState(false);
 
   const wsRef = useRef(null);
   const flatListRef = useRef(null);
@@ -35,7 +42,15 @@ export default function ChatScreen({ session, roomName, title, onBack }) {
   useEffect(() => {
     let active = true;
 
-    async function connectSocket() {
+    async function hydrateAndConnect() {
+      // 1. Load cached messages immediately so the room opens with zero wait
+      const cached = await loadCachedMessages(roomName);
+      if (active && cached.length > 0) {
+        setMessages(cached);
+        setIsInitialLoading(false);
+        setIsSyncing(true);
+      }
+
       try {
         setStatus("Authenticating...");
         const res = await fetch(`${API_BASE_URL}/api/ws-token/`, {
@@ -49,7 +64,11 @@ export default function ChatScreen({ session, roomName, title, onBack }) {
         const data = await res.json();
 
         if (!res.ok || !data.ws_token) {
-          if (active) setStatus(data.error || "Token error");
+          if (active) {
+            setStatus(data.error || "Token error");
+            setIsInitialLoading(false);
+            setIsSyncing(false);
+          }
           return;
         }
         if (!active) return;
@@ -70,26 +89,35 @@ export default function ChatScreen({ session, roomName, title, onBack }) {
             const payload = JSON.parse(event.data);
 
             if (payload.type === "history" && Array.isArray(payload.messages)) {
-              setMessages(
-                payload.messages.map((m, idx) => ({
-                  id: `hist-${idx}-${m.timestamp || idx}`,
-                  type: "chat",
-                  username: m.username,
-                  message: m.message,
-                  timestamp: m.timestamp,
-                }))
-              );
-            } else if (payload.type === "chat_message" || (payload.message && payload.username)) {
-              setMessages((prev) => [
-                ...prev,
-                {
-                  id: `msg-${Date.now()}-${Math.random()}`,
-                  type: "chat",
-                  username: payload.username,
-                  message: payload.message,
-                  timestamp: payload.timestamp,
-                },
-              ]);
+              const formattedHistory = payload.messages.map((m, idx) => ({
+                id: `hist-${idx}-${m.timestamp || idx}`,
+                type: "chat",
+                username: m.username,
+                message: m.message,
+                timestamp: m.timestamp,
+              }));
+              setMessages(formattedHistory);
+              saveCachedMessages(roomName, formattedHistory);
+              setIsInitialLoading(false);
+              setIsSyncing(false);
+            } else if (
+              payload.type === "chat_message" ||
+              (payload.message && payload.username)
+            ) {
+              setMessages((prev) => {
+                const updated = [
+                  ...prev,
+                  {
+                    id: `msg-${Date.now()}-${Math.random()}`,
+                    type: "chat",
+                    username: payload.username,
+                    message: payload.message,
+                    timestamp: payload.timestamp,
+                  },
+                ];
+                saveCachedMessages(roomName, updated);
+                return updated;
+              });
             } else if (payload.type === "system_message") {
               setMessages((prev) => [
                 ...prev,
@@ -99,9 +127,15 @@ export default function ChatScreen({ session, roomName, title, onBack }) {
                   message: payload.message,
                 },
               ]);
-            } else if (payload.type === "user_list" && Array.isArray(payload.users)) {
+            } else if (
+              payload.type === "user_list" &&
+              Array.isArray(payload.users)
+            ) {
               setOnlineUsers(payload.users);
-            } else if (payload.type === "user_typing" || payload.is_typing !== undefined) {
+            } else if (
+              payload.type === "user_typing" ||
+              payload.is_typing !== undefined
+            ) {
               if (payload.username && payload.username !== session.username) {
                 setTypingUser(payload.is_typing ? payload.username : "");
               }
@@ -112,18 +146,30 @@ export default function ChatScreen({ session, roomName, title, onBack }) {
         };
 
         ws.onerror = () => {
-          if (active) setStatus("Connection error");
+          if (active) {
+            setStatus("Connection error");
+            setIsInitialLoading(false);
+            setIsSyncing(false);
+          }
         };
 
         ws.onclose = (e) => {
-          if (active) setStatus(`Disconnected (${e.code})`);
+          if (active) {
+            setStatus(`Disconnected (${e.code})`);
+            setIsInitialLoading(false);
+            setIsSyncing(false);
+          }
         };
       } catch (err) {
-        if (active) setStatus("Network error");
+        if (active) {
+          setStatus("Network error");
+          setIsInitialLoading(false);
+          setIsSyncing(false);
+        }
       }
     }
 
-    connectSocket();
+    hydrateAndConnect();
 
     return () => {
       active = false;
@@ -134,6 +180,7 @@ export default function ChatScreen({ session, roomName, title, onBack }) {
       }
     };
   }, [roomName]);
+
 
   const sendTyping = (isTyping) => {
     if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;

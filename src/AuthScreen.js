@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -59,6 +59,12 @@ export default function AuthScreen({ onAuthSuccess }) {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    // Silently wake up Render + Neon PostgreSQL while user types credentials
+    fetch(`${API_BASE_URL}/`).catch(() => {});
+  }, []);
+
 
   return (
     <KeyboardAvoidingView
