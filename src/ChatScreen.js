@@ -10,7 +10,9 @@ import {
   KeyboardAvoidingView,
   Platform,
   SafeAreaView,
+  AppState, // <-- Added AppState
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage"; // <-- Added AsyncStorage
 import {
   loadCachedMessages,
   saveCachedMessages,
@@ -18,6 +20,8 @@ import {
 } from "../utils/messageCache";
 
 import { API_BASE_URL, WS_BASE_URL } from "./config";
+
+const TOKEN_TTL_MS = 50 * 60 * 1000; // Reuse ws_token for 4 minutes (adjust to your Django token expiry)
 
 export default function ChatScreen({ session, roomName, title, onBack }) {
   const [messages, setMessages] = useState([]);
@@ -32,6 +36,7 @@ export default function ChatScreen({ session, roomName, title, onBack }) {
   const flatListRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const isTypingRef = useRef(false);
+  const appStateRef = useRef(AppState.currentState);
 
   // Extract recipient username when title is "@username" in a DM
   const dmRecipient =
@@ -41,40 +46,76 @@ export default function ChatScreen({ session, roomName, title, onBack }) {
 
   useEffect(() => {
     let active = true;
+    const tokenCacheKey = `ws_token_${session.auth_token}_${roomName}`;
+    const userKey = session.user_id ?? session.username;
 
-    async function hydrateAndConnect() {
-      // 1. Load cached messages immediately so the room opens with zero wait
-      const cached = await loadCachedMessages(roomName);
-      if (active && cached.length > 0) {
-        setMessages(cached);
-        setIsInitialLoading(false);
+    async function hydrateAndConnect(isWakeUp = false) {
+      // 1. Load cached messages immediately on initial mount so the room opens with zero wait
+      if (!isWakeUp) {
+        const cached = await loadCachedMessages(roomName, userKey);
+        if (active && cached.length > 0) {
+          setMessages(cached);
+          setIsInitialLoading(false);
+          setIsSyncing(true);
+        }
+      } else {
         setIsSyncing(true);
+      }
+
+      // Close any frozen/zombie socket from sleep before opening a new one
+      if (wsRef.current) {
+        wsRef.current.onclose = null;
+        wsRef.current.onerror = null;
+        wsRef.current.close();
+        wsRef.current = null;
       }
 
       try {
         setStatus("Authenticating...");
-        const res = await fetch(`${API_BASE_URL}/api/ws-token/`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            auth_token: session.auth_token,
-            room_name: roomName,
-          }),
-        });
-        const data = await res.json();
+        let wsToken = null;
 
-        if (!res.ok || !data.ws_token) {
-          if (active) {
-            setStatus(data.error || "Token error");
-            setIsInitialLoading(false);
-            setIsSyncing(false);
+        // 2. Check AsyncStorage for a recent valid ws_token first (avoids HTTP round-trip on wake-up)
+        const cachedTokenRaw = await AsyncStorage.getItem(tokenCacheKey);
+        if (cachedTokenRaw) {
+          const parsed = JSON.parse(cachedTokenRaw);
+          if (parsed?.token && Date.now() - parsed.savedAt < TOKEN_TTL_MS) {
+            wsToken = parsed.token;
           }
-          return;
         }
+
+        // 3. Only request a new token if none is cached or it expired
+        if (!wsToken) {
+          const res = await fetch(`${API_BASE_URL}/api/ws-token/`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              auth_token: session.auth_token,
+              room_name: roomName,
+            }),
+          });
+          const data = await res.json();
+
+          if (!res.ok || !data.ws_token) {
+            if (active) {
+              setStatus(data.error || "Token error");
+              setIsInitialLoading(false);
+              setIsSyncing(false);
+            }
+            return;
+          }
+
+          wsToken = data.ws_token;
+          await AsyncStorage.setItem(
+            tokenCacheKey,
+            JSON.stringify({ token: wsToken, savedAt: Date.now() })
+          );
+        }
+
         if (!active) return;
 
+        // 4. Open WebSocket immediately
         const wsUrl = `${WS_BASE_URL}/ws/chat/${roomName}/?token=${encodeURIComponent(
-          data.ws_token
+          wsToken
         )}`;
         const ws = new WebSocket(wsUrl);
         wsRef.current = ws;
@@ -97,7 +138,7 @@ export default function ChatScreen({ session, roomName, title, onBack }) {
                 timestamp: m.timestamp,
               }));
               setMessages(formattedHistory);
-              saveCachedMessages(roomName, formattedHistory);
+              saveCachedMessages(roomName, formattedHistory, userKey);
               setIsInitialLoading(false);
               setIsSyncing(false);
             } else if (
@@ -153,12 +194,17 @@ export default function ChatScreen({ session, roomName, title, onBack }) {
           }
         };
 
-        ws.onclose = (e) => {
-          if (active) {
-            setStatus(`Disconnected (${e.code})`);
-            setIsInitialLoading(false);
-            setIsSyncing(false);
+        ws.onclose = async (e) => {
+          if (!active) return;
+          // If server rejected a cached token as expired/invalid, clear cache and retry once
+          if (e.code === 4001 || e.code === 4003) {
+            await AsyncStorage.removeItem(tokenCacheKey);
+            hydrateAndConnect(true);
+            return;
           }
+          setStatus(`Disconnected (${e.code})`);
+          setIsInitialLoading(false);
+          setIsSyncing(false);
         };
       } catch (err) {
         if (active) {
@@ -169,12 +215,26 @@ export default function ChatScreen({ session, roomName, title, onBack }) {
       }
     }
 
-    hydrateAndConnect();
+    hydrateAndConnect(false);
+
+    // 5. Reconnect immediately when phone wakes up from sleep/background
+    const subscription = AppState.addEventListener("change", (nextAppState) => {
+      if (
+        appStateRef.current.match(/inactive|background/) &&
+        nextAppState === "active" &&
+        active
+      ) {
+        hydrateAndConnect(true);
+      }
+      appStateRef.current = nextAppState;
+    });
 
     return () => {
       active = false;
+      subscription.remove();
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
       if (wsRef.current) {
+        wsRef.current.onclose = null;
         wsRef.current.close();
         wsRef.current = null;
       }

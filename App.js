@@ -5,9 +5,11 @@ import AuthScreen from "./src/AuthScreen";
 import LobbyScreen from "./src/LobbyScreen";
 import ChatScreen from "./src/ChatScreen";
 import { API_BASE_URL, WS_BASE_URL } from "./src/config";
+import { clearUserCacheOnLogout } from "./utils/messageCache";
 
 const STORAGE_KEY = "wschat_session_v1";
-const UNREAD_KEY = "wschat_unread_v1";
+const getUnreadKey = (user) =>
+  user ? `wschat_unread_${user.user_id ?? user.username}` : null;
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -19,23 +21,32 @@ export default function App() {
   activeRoomRef.current = activeRoom;
 
   useEffect(() => {
-    Promise.all([
-      AsyncStorage.getItem(STORAGE_KEY),
-      AsyncStorage.getItem(UNREAD_KEY),
-    ])
-      .then(([rawSession, rawUnread]) => {
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then((rawSession) => {
         if (rawSession) setSession(JSON.parse(rawSession));
-        if (rawUnread) setUnreadMap(JSON.parse(rawUnread));
       })
       .finally(() => setBooting(false));
   }, []);
 
-  // Persist unreadMap whenever it changes
+  // Load the active user's unreadMap whenever session changes
   useEffect(() => {
-    if (!booting) {
-      AsyncStorage.setItem(UNREAD_KEY, JSON.stringify(unreadMap)).catch(() => {});
+    const key = getUnreadKey(session);
+    if (!key) {
+      setUnreadMap({});
+      return;
     }
-  }, [unreadMap, booting]);
+    AsyncStorage.getItem(key)
+      .then((raw) => setUnreadMap(raw ? JSON.parse(raw) : {}))
+      .catch(() => setUnreadMap({}));
+  }, [session]);
+
+  // Persist unreadMap to the active user's key whenever it changes
+  useEffect(() => {
+    const key = getUnreadKey(session);
+    if (!booting && key) {
+      AsyncStorage.setItem(key, JSON.stringify(unreadMap)).catch(() => {});
+    }
+  }, [unreadMap, booting, session]);
 
   // Background personal listener for live unread_dm events
   useEffect(() => {
@@ -111,7 +122,8 @@ export default function App() {
     setActiveRoom(null);
     setSession(null);
     setUnreadMap({});
-    await AsyncStorage.multiRemove([STORAGE_KEY, UNREAD_KEY]);
+    await AsyncStorage.removeItem(STORAGE_KEY);
+    await clearUserCacheOnLogout();
   };
 
   const handleOpenRoom = (roomName, title) => {
