@@ -156,7 +156,7 @@ export default function ChatScreen({ session, roomName, title, onBack }) {
                     timestamp: payload.timestamp,
                   },
                 ];
-                saveCachedMessages(roomName, updated);
+                saveCachedMessages(roomName, updated, userKey);
                 return updated;
               });
             } else if (payload.type === "system_message") {
@@ -334,7 +334,7 @@ export default function ChatScreen({ session, roomName, title, onBack }) {
       </View>
 
       {/* Message Feed */}
-      {status === "Connecting..." || status === "Authenticating..." ? (
+      {(status === "Connecting..." || status === "Authenticating...") && messages.length === 0 ? (
         <View style={styles.centerBox}>
           <ActivityIndicator size="large" color="#3b82f6" />
           <Text style={styles.statusText}>{status}</Text>
