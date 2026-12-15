@@ -18,6 +18,8 @@ export default function AuthScreen({ onAuthSuccess }) {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const handleSubmit = async () => {
     setError("");
@@ -89,24 +91,48 @@ export default function AuthScreen({ onAuthSuccess }) {
           onChangeText={setUsername}
         />
 
-        <TextInput
-          style={styles.input}
-          placeholder="Password"
-          placeholderTextColor="#888"
-          secureTextEntry
-          value={password}
-          onChangeText={setPassword}
-        />
+        <View style={styles.passwordContainer}>
+          <TextInput
+            style={styles.passwordInput}
+            placeholder="Password"
+            placeholderTextColor="#888"
+            secureTextEntry={!showPassword}
+            autoCapitalize="none"
+            value={password}
+            onChangeText={setPassword}
+          />
+          <TouchableOpacity
+            style={styles.toggleBtn}
+            onPress={() => setShowPassword((prev) => !prev)}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Text style={styles.toggleText}>
+              {showPassword ? "Hide" : "Show"}
+            </Text>
+          </TouchableOpacity>
+        </View>
 
         {isSignup && (
-          <TextInput
-            style={styles.input}
-            placeholder="Confirm Password"
-            placeholderTextColor="#888"
-            secureTextEntry
-            value={confirmPassword}
-            onChangeText={setConfirmPassword}
-          />
+          <View style={styles.passwordContainer}>
+            <TextInput
+              style={styles.passwordInput}
+              placeholder="Confirm Password"
+              placeholderTextColor="#888"
+              secureTextEntry={!showConfirmPassword}
+              autoCapitalize="none"
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+            />
+            <TouchableOpacity
+              style={styles.toggleBtn}
+              onPress={() => setShowConfirmPassword((prev) => !prev)}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Text style={styles.toggleText}>
+                {showConfirmPassword ? "Hide" : "Show"}
+              </Text>
+            </TouchableOpacity>
+          </View>
         )}
 
         <TouchableOpacity
@@ -128,6 +154,8 @@ export default function AuthScreen({ onAuthSuccess }) {
           onPress={() => {
             setIsSignup(!isSignup);
             setConfirmPassword("");
+            setShowPassword(false);
+            setShowConfirmPassword(false);
             setError("");
           }}
         >
@@ -141,6 +169,7 @@ export default function AuthScreen({ onAuthSuccess }) {
     </KeyboardAvoidingView>
   );
 }
+
 
 const styles = StyleSheet.create({
   container: {
@@ -205,4 +234,29 @@ const styles = StyleSheet.create({
     color: "#60a5fa",
     fontSize: 14,
   },
+    passwordContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#334155",
+    borderRadius: 8,
+    marginBottom: 12,
+    backgroundColor: "#0f172a",
+  },
+  passwordInput: {
+    flex: 1,
+    padding: 12,
+    color: "#fff",
+    fontSize: 16,
+  },
+  toggleBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  toggleText: {
+    color: "#3b82f6",
+    fontWeight: "600",
+    fontSize: 14,
+  },
+
 });
