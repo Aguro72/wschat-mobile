@@ -8,7 +8,7 @@ Connects directly to the live **[WSChat Django Channels Backend](https://wschat-
 
 ## Download & Try It on Android
 
-- **Direct Android APK Download (GitHub Release):** [Download wschat-mobile-v1.0.0.apk](https://github.com/Aguro72/wschat-mobile/releases/latest/download/wschat-mobile-v1.0.0.apk)
+- **Direct Android APK Download (GitHub Release):** [Download wschat-mobile-v1.0.0.apk](https://github.com/Aguro72/wschat-mobile/releases/tag/v1.1.0)
 - **All Mobile Releases:** [View on GitHub Releases](https://github.com/Aguro72/wschat-mobile/releases)
 - **Live Web Companion:** [https://wschat-ik5p.onrender.com](https://wschat-ik5p.onrender.com)
 
