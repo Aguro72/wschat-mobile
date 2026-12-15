@@ -31,6 +31,9 @@
     },
     "updates": {
       "url": "https://u.expo.dev/5f21e365-bb56-4520-a293-8d186412f40c"
-    }
+    },
+    "plugins": [
+      "expo-secure-store"
+    ]
   }
 }

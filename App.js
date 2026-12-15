@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as SecureStore from "expo-secure-store";
 import AuthScreen from "./src/AuthScreen";
 import LobbyScreen from "./src/LobbyScreen";
 import ChatScreen from "./src/ChatScreen";
@@ -21,11 +22,33 @@ export default function App() {
   activeRoomRef.current = activeRoom;
 
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((rawSession) => {
-        if (rawSession) setSession(JSON.parse(rawSession));
-      })
-      .finally(() => setBooting(false));
+    async function loadSession() {
+      try {
+        let rawSession = await SecureStore.getItemAsync(STORAGE_KEY);
+
+        // One-time migration from unencrypted AsyncStorage to SecureStore
+        if (!rawSession) {
+          const legacySession = await AsyncStorage.getItem(STORAGE_KEY);
+          if (legacySession) {
+            await SecureStore.setItemAsync(STORAGE_KEY, legacySession);
+            await AsyncStorage.removeItem(STORAGE_KEY);
+            rawSession = legacySession;
+          }
+        }
+
+        if (rawSession) {
+          setSession(JSON.parse(rawSession));
+        }
+      } catch {
+        // Fallback if SecureStore is unavailable on a specific device
+        const fallback = await AsyncStorage.getItem(STORAGE_KEY).catch(() => null);
+        if (fallback) setSession(JSON.parse(fallback));
+      } finally {
+        setBooting(false);
+      }
+    }
+
+    loadSession();
   }, []);
 
   // Load the active user's unreadMap whenever session changes
@@ -48,6 +71,24 @@ export default function App() {
     }
   }, [unreadMap, booting, session]);
 
+  const handleAuthSuccess = async (data) => {
+    setSession(data);
+    try {
+      await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(data));
+    } catch {
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+  };
+
+  const handleLogout = async () => {
+    setActiveRoom(null);
+    setSession(null);
+    setUnreadMap({});
+    await SecureStore.deleteItemAsync(STORAGE_KEY).catch(() => {});
+    await AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
+    await clearUserCacheOnLogout();
+  };
+
   // Background personal listener for live unread_dm events
   useEffect(() => {
     if (!session) return;
@@ -67,6 +108,13 @@ export default function App() {
             room_name: notifyRoom,
           }),
         });
+
+        // Auto-logout if the server explicitly rejects an expired/invalid token
+        if (res.status === 401 || res.status === 403) {
+          if (active) handleLogout();
+          return;
+        }
+
         const data = await res.json();
         if (!res.ok || !data.ws_token || !active) return;
 
@@ -112,19 +160,6 @@ export default function App() {
       if (notifyWs) notifyWs.close();
     };
   }, [session]);
-
-  const handleAuthSuccess = async (data) => {
-    setSession(data);
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  };
-
-  const handleLogout = async () => {
-    setActiveRoom(null);
-    setSession(null);
-    setUnreadMap({});
-    await AsyncStorage.removeItem(STORAGE_KEY);
-    await clearUserCacheOnLogout();
-  };
 
   const handleOpenRoom = (roomName, title) => {
     // Clear badge if opening a DM (@username)
